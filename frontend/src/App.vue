@@ -25,6 +25,8 @@ interface ClaimResponse {
   fee_at_optimal: number
   fee_percent_at_optimal: number
   daily_cost_at_optimal: number
+  below_collateral: boolean
+  warning: string | null
 }
 
 const mode = ref<'sliders' | 'address'>('sliders')

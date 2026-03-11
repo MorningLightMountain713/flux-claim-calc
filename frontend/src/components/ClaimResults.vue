@@ -24,6 +24,8 @@ const props = defineProps<{
     fee_at_optimal: number
     fee_percent_at_optimal: number
     daily_cost_at_optimal: number
+    below_collateral: boolean
+    warning: string | null
   }
 }>()
 
@@ -49,8 +51,12 @@ function tierCount(tier: string): number {
 </script>
 
 <template>
+  <div v-if="result.warning" class="card warning-card">
+    <div class="warning-msg">{{ result.warning }}</div>
+  </div>
+
   <div class="card">
-    <h3>Optimal Claim Strategy</h3>
+    <h3>{{ result.below_collateral ? 'Minimum Recommended Claim' : 'Optimal Claim Strategy' }}</h3>
     <div class="results-grid">
       <div class="result-item highlight">
         <div class="value">{{ fmt(result.optimal_amount, 0) }}</div>

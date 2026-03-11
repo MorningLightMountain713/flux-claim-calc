@@ -177,6 +177,17 @@ h2 {
   font-size: 0.9rem;
 }
 
+.warning-card {
+  border-color: #b8860b;
+  background: #1a1a1a;
+}
+
+.warning-msg {
+  color: #f0c040;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 .loading {
   text-align: center;
   padding: 1rem;

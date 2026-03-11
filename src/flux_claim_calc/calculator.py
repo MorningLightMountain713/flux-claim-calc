@@ -111,6 +111,29 @@ def calculate_optimal_claim(  # noqa: N806
     T_star = math.sqrt((2 * K) / (r * R))  # noqa: N806
     x_star = R * T_star
 
+    # The EOQ gives a gross claim amount. Check if the NET (after fees)
+    # is enough to stake at least one Cumulus node. If not, the opportunity
+    # cost model breaks — you can't invest the proceeds.
+    # Minimum gross claim to net 1 Cumulus collateral:
+    #   x - (K + variable_rate * x) >= COLLATERAL
+    #   x * (1 - variable_rate) >= COLLATERAL + K
+    min_claim = math.ceil((CUMULUS_COLLATERAL + K) / (1 - variable_rate))
+    net_at_eoq = x_star - K - variable_rate * x_star
+
+    below_collateral = net_at_eoq < CUMULUS_COLLATERAL
+    warning = None
+    if below_collateral:
+        x_star = min_claim
+        T_star = x_star / R  # noqa: N806
+        net_after_fee = round(x_star - K - variable_rate * x_star, 0)
+        warning = (
+            f"EOQ result nets less than {CUMULUS_COLLATERAL} FLUX after fees, "
+            f"which is not enough to stake a new node. Without staking, there is no "
+            f"opportunity cost — the goal is simply to minimize the claim fee percentage. "
+            f"Minimum recommended claim: {min_claim} FLUX "
+            f"(nets ~{net_after_fee:.0f} FLUX after fees = 1 Cumulus collateral)."
+        )
+
     fee_at_optimal = K + variable_rate * x_star
     fee_pct = (fee_at_optimal / x_star) * 100 if x_star > 0 else 0
     daily_cost = (K / T_star) + (r * R * T_star / 2)
@@ -128,4 +151,6 @@ def calculate_optimal_claim(  # noqa: N806
         fee_at_optimal=round(fee_at_optimal, 1),
         fee_percent_at_optimal=round(fee_pct, 2),
         daily_cost_at_optimal=round(daily_cost, 2),
+        below_collateral=below_collateral,
+        warning=warning,
     )
