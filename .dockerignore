@@ -1,0 +1,9 @@
+.venv
+.git
+.claude
+__pycache__
+*.pyc
+frontend/node_modules
+frontend/dist
+dev/
+.ruff_cache
