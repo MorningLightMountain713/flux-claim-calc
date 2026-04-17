@@ -54,6 +54,8 @@ class ClaimResult(BaseModel):
     fee_at_optimal: float = Field(description="Fee at optimal claim amount")
     fee_percent_at_optimal: float = Field(description="Fee % at optimal claim amount")
     daily_cost_at_optimal: float = Field(description="Total daily cost at optimum")
+    fixed_cost_per_day: float = Field(description="Fixed-fee component of daily cost (K/T*)")
+    opportunity_cost_per_day: float = Field(description="Opportunity cost component of daily cost (r·R·T*/2)")
     below_collateral: bool = Field(False, description="True if EOQ result was below min collateral")
     warning: str | None = Field(None, description="Warning message if applicable")
 

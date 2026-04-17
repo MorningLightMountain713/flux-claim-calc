@@ -105,6 +105,8 @@ def calculate_optimal_claim(  # noqa: N806
             fee_at_optimal=0,
             fee_percent_at_optimal=0,
             daily_cost_at_optimal=0,
+            fixed_cost_per_day=0,
+            opportunity_cost_per_day=0,
         )
 
     # EOQ formula
@@ -136,7 +138,9 @@ def calculate_optimal_claim(  # noqa: N806
 
     fee_at_optimal = K + variable_rate * x_star
     fee_pct = (fee_at_optimal / x_star) * 100 if x_star > 0 else 0
-    daily_cost = (K / T_star) + (r * R * T_star / 2)
+    fixed_cost_per_day = K / T_star
+    opportunity_cost_per_day = r * R * T_star / 2
+    daily_cost = fixed_cost_per_day + opportunity_cost_per_day
 
     return ClaimResult(
         user_nodes=user_nodes,
@@ -151,6 +155,8 @@ def calculate_optimal_claim(  # noqa: N806
         fee_at_optimal=round(fee_at_optimal, 1),
         fee_percent_at_optimal=round(fee_pct, 2),
         daily_cost_at_optimal=round(daily_cost, 2),
+        fixed_cost_per_day=round(fixed_cost_per_day, 2),
+        opportunity_cost_per_day=round(opportunity_cost_per_day, 2),
         below_collateral=below_collateral,
         warning=warning,
     )

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import Chart from 'primevue/chart'
 
 const props = defineProps<{
   result: {
@@ -24,6 +25,8 @@ const props = defineProps<{
     fee_at_optimal: number
     fee_percent_at_optimal: number
     daily_cost_at_optimal: number
+    fixed_cost_per_day: number
+    opportunity_cost_per_day: number
     below_collateral: boolean
     warning: string | null
   }
@@ -48,6 +51,107 @@ function tierCount(tier: string): number {
   if (t === 'stratus') return props.result.user_nodes.stratus
   return 0
 }
+
+// Cost-curve chart — only meaningful when we're at the true EOQ optimum
+const showChart = computed(() => !props.result.below_collateral && props.result.optimal_interval_days > 0)
+
+const chartData = computed(() => {
+  const { fixed_fee: K, r, R, optimal_interval_days: Tstar, daily_cost_at_optimal: Copt } = props.result
+  const tMin = Math.max(1, Tstar * 0.25)
+  const tMax = Tstar * 2.5
+  const steps = 50
+  const totalPts: { x: number; y: number }[] = []
+  const fixedPts: { x: number; y: number }[] = []
+  const oppPts: { x: number; y: number }[] = []
+  for (let i = 0; i <= steps; i++) {
+    const T = tMin + (tMax - tMin) * (i / steps)
+    const f = K / T
+    const o = (r * R * T) / 2
+    totalPts.push({ x: +T.toFixed(2), y: +(f + o).toFixed(2) })
+    fixedPts.push({ x: +T.toFixed(2), y: +f.toFixed(2) })
+    oppPts.push({ x: +T.toFixed(2), y: +o.toFixed(2) })
+  }
+  return {
+    datasets: [
+      {
+        label: 'Total daily cost',
+        data: totalPts,
+        borderColor: '#2B61D6',
+        backgroundColor: 'rgba(43, 97, 214, 0.15)',
+        borderWidth: 2.5,
+        tension: 0.2,
+        pointRadius: 0,
+        fill: false,
+      },
+      {
+        label: 'Fixed-fee cost (K / T)',
+        data: fixedPts,
+        borderColor: '#ff9966',
+        borderWidth: 1.5,
+        borderDash: [5, 4],
+        tension: 0.2,
+        pointRadius: 0,
+        fill: false,
+      },
+      {
+        label: 'Opportunity cost (r·R·T / 2)',
+        data: oppPts,
+        borderColor: '#a78bfa',
+        borderWidth: 1.5,
+        borderDash: [5, 4],
+        tension: 0.2,
+        pointRadius: 0,
+        fill: false,
+      },
+      {
+        label: `Optimum (T* = ${fmt(Tstar, 1)}d)`,
+        data: [
+          { x: Tstar, y: 0 },
+          { x: Tstar, y: Copt },
+        ],
+        borderColor: '#ffffff',
+        borderWidth: 1,
+        borderDash: [3, 3],
+        pointRadius: [0, 4],
+        pointBackgroundColor: '#ffffff',
+        fill: false,
+      },
+    ],
+  }
+})
+
+const chartOptions = computed(() => ({
+  responsive: true,
+  maintainAspectRatio: false,
+  parsing: false,
+  interaction: { mode: 'nearest', axis: 'x', intersect: false },
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: { color: '#ccc', font: { size: 11 }, boxWidth: 18, padding: 12 },
+    },
+    tooltip: {
+      callbacks: {
+        title: (items: any[]) => `T = ${(+items[0].parsed.x).toFixed(1)} days`,
+        label: (ctx: any) => `${ctx.dataset.label}: ${(+ctx.parsed.y).toFixed(2)} FLUX/day`,
+      },
+    },
+  },
+  scales: {
+    x: {
+      type: 'linear',
+      title: { display: true, text: 'Days between claims (T)', color: '#888' },
+      ticks: { color: '#888', maxTicksLimit: 10 },
+      grid: { color: '#2a2a4a' },
+    },
+    y: {
+      title: { display: true, text: 'Daily cost (FLUX/day)', color: '#888' },
+      ticks: { color: '#888' },
+      grid: { color: '#2a2a4a' },
+      beginAtZero: true,
+    },
+  },
+}))
 </script>
 
 <template>
@@ -108,17 +212,52 @@ function tierCount(tier: string): number {
     </table>
   </div>
 
+  <div v-if="showChart" class="card">
+    <h3>Cost vs Claim Interval</h3>
+    <div class="chart-wrap" style="position: relative; height: 380px;">
+      <Chart type="line" :data="chartData" :options="chartOptions" style="height: 100%;" />
+    </div>
+  </div>
+
+  <div v-if="!result.below_collateral" class="card">
+    <h3>Why two costs?</h3>
+    <p class="explainer">
+      Claiming has two costs working against each other. Claim <strong>too often</strong> and
+      per-claim fees (bridging, swap) eat your earnings. Claim <strong>too rarely</strong> and
+      rewards sit idle in the parallel pool instead of being staked as collateral &mdash; every day
+      they wait is a day of missed node earnings. This calculator picks the interval where those
+      two costs balance.
+    </p>
+    <div class="cost-split">
+      <div class="cost-item">
+        <div class="cost-label">Fixed-fee cost</div>
+        <div class="cost-value">{{ fmt(result.fixed_cost_per_day, 2) }} FLUX/day</div>
+        <div class="cost-detail">= K / T* ({{ fmt(result.fixed_fee, 0) }} / {{ fmt(result.optimal_interval_days, 1) }})</div>
+      </div>
+      <div class="cost-balance">&approx;</div>
+      <div class="cost-item">
+        <div class="cost-label">Opportunity cost</div>
+        <div class="cost-value">{{ fmt(result.opportunity_cost_per_day, 2) }} FLUX/day</div>
+        <div class="cost-detail">= r &middot; R &middot; T* / 2 (rewards not yet staked)</div>
+      </div>
+    </div>
+    <p class="explainer explainer-muted">
+      At the EOQ optimum these two terms are equal &mdash; that's the signature of a balanced
+      trade-off. Total: <strong>{{ fmt(result.daily_cost_at_optimal, 2) }} FLUX/day</strong>.
+    </p>
+  </div>
+
   <div class="card">
     <h3>Formula (EOQ Model)</h3>
     <div class="formula-box">
       <div>K = <span class="highlight-val">{{ fmt(result.fixed_fee, 0) }}</span> FLUX (fixed claim fee)</div>
       <div>R = <span class="highlight-val">{{ fmt(result.R, 2) }}</span> FLUX/day (your parallel earnings)</div>
-      <div>r = <span class="highlight-val">{{ fmt(result.r, 6) }}</span> (daily return per FLUX staked)</div>
+      <div>r = <span class="highlight-val">{{ fmt(result.r, 6) }}</span> /day (staking return on Cumulus collateral)</div>
       <br>
       <div>T* = sqrt(2K / (r&middot;R)) = <span class="highlight-val">{{ fmt(result.optimal_interval_days, 1) }}</span> days</div>
       <div>x* = R &times; T* = <span class="highlight-val">{{ fmt(result.optimal_amount, 0) }}</span> FLUX</div>
       <br>
-      <div>Daily cost at optimum: <span class="highlight-val">{{ fmt(result.daily_cost_at_optimal, 2) }}</span> FLUX/day</div>
+      <div>Daily cost = K/T + r&middot;R&middot;T/2 = <span class="highlight-val">{{ fmt(result.daily_cost_at_optimal, 2) }}</span> FLUX/day</div>
     </div>
   </div>
 
@@ -144,3 +283,85 @@ function tierCount(tier: string): number {
     </div>
   </div>
 </template>
+
+<style scoped>
+.explainer {
+  color: #bbb;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  margin-bottom: 1rem;
+}
+
+.explainer strong {
+  color: #fff;
+  font-weight: 600;
+}
+
+.explainer-muted {
+  color: #888;
+  font-size: 0.85rem;
+  margin-top: 1rem;
+  margin-bottom: 0;
+}
+
+.cost-split {
+  display: flex;
+  align-items: stretch;
+  gap: 0.8rem;
+  margin: 0.5rem 0;
+}
+
+.cost-item {
+  flex: 1;
+  background: #12122a;
+  border-radius: 10px;
+  padding: 1rem;
+  text-align: center;
+}
+
+.cost-label {
+  font-size: 0.75rem;
+  color: #888;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.4rem;
+}
+
+.cost-value {
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--flux-blue);
+  margin-bottom: 0.3rem;
+}
+
+.cost-detail {
+  font-size: 0.75rem;
+  color: #666;
+  font-family: monospace;
+}
+
+.cost-balance {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.8rem;
+  color: #555;
+  padding: 0 0.3rem;
+}
+
+.chart-wrap {
+  position: relative;
+  height: 320px;
+}
+
+@media (max-width: 600px) {
+  .cost-split {
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .cost-balance {
+    transform: rotate(90deg);
+    padding: 0.2rem 0;
+  }
+}
+</style>

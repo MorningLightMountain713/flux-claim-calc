@@ -25,6 +25,8 @@ interface ClaimResponse {
   fee_at_optimal: number
   fee_percent_at_optimal: number
   daily_cost_at_optimal: number
+  fixed_cost_per_day: number
+  opportunity_cost_per_day: number
   below_collateral: boolean
   warning: string | null
 }
