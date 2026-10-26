@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import Chart from 'primevue/chart'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import Chart from 'chart.js/auto'
 
 const props = defineProps<{
   result: {
@@ -152,6 +152,22 @@ const chartOptions = computed(() => ({
     },
   },
 }))
+
+const chartCanvas = ref<HTMLCanvasElement | null>(null)
+let chart: Chart | null = null
+
+// The canvas mounts and unmounts with showChart, so the chart is rebuilt
+// whenever the canvas, data or options change.
+watch(
+  [chartCanvas, chartData, chartOptions],
+  ([canvas, data, options]) => {
+    chart?.destroy()
+    chart = canvas ? new Chart(canvas, { type: 'line', data: data as any, options: options as any }) : null
+  },
+  { flush: 'post' },
+)
+
+onBeforeUnmount(() => chart?.destroy())
 </script>
 
 <template>
@@ -215,7 +231,7 @@ const chartOptions = computed(() => ({
   <div v-if="showChart" class="card">
     <h3>Cost vs Claim Interval</h3>
     <div class="chart-wrap" style="position: relative; height: 380px;">
-      <Chart type="line" :data="chartData" :options="chartOptions" style="height: 100%;" />
+      <canvas ref="chartCanvas" />
     </div>
   </div>
 

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import Slider from 'primevue/slider'
 import ClaimResults from './components/ClaimResults.vue'
 
 interface ClaimResponse {
@@ -125,7 +124,8 @@ async function lookupAddress() {
           <span>Cumulus Nodes</span>
           <span class="count">{{ cumulus }}</span>
         </div>
-        <Slider v-model="cumulus" :min="0" :max="200" :step="1" />
+        <input v-model.number="cumulus" class="range" type="range" min="0" max="200" step="1"
+          :style="{ '--fill': `${(cumulus / 200) * 100}%` }" />
       </div>
 
       <div class="slider-group">
@@ -133,7 +133,8 @@ async function lookupAddress() {
           <span>Nimbus Nodes</span>
           <span class="count">{{ nimbus }}</span>
         </div>
-        <Slider v-model="nimbus" :min="0" :max="50" :step="1" />
+        <input v-model.number="nimbus" class="range" type="range" min="0" max="50" step="1"
+          :style="{ '--fill': `${(nimbus / 50) * 100}%` }" />
       </div>
 
       <div class="slider-group">
@@ -141,7 +142,8 @@ async function lookupAddress() {
           <span>Stratus Nodes</span>
           <span class="count">{{ stratus }}</span>
         </div>
-        <Slider v-model="stratus" :min="0" :max="20" :step="1" />
+        <input v-model.number="stratus" class="range" type="range" min="0" max="20" step="1"
+          :style="{ '--fill': `${(stratus / 20) * 100}%` }" />
       </div>
     </template>
 
