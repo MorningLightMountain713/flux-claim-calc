@@ -298,3 +298,10 @@ h2 {
   color: var(--flux-blue);
   font-weight: 600;
 }
+
+.app-version {
+  margin-top: 2rem;
+  text-align: center;
+  color: #666;
+  font-size: 0.75rem;
+}

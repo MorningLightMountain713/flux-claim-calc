@@ -30,6 +30,7 @@ interface ClaimResponse {
   warning: string | null
 }
 
+const appVersion = import.meta.env.VITE_APP_VERSION ?? 'dev'
 const mode = ref<'sliders' | 'address'>('sliders')
 const cumulus = ref(0)
 const nimbus = ref(0)
@@ -164,4 +165,6 @@ async function lookupAddress() {
   <div v-if="loading && mode === 'sliders'" class="loading">Calculating...</div>
 
   <ClaimResults v-if="result" :result="result" />
+
+  <footer class="app-version">{{ appVersion }}</footer>
 </template>

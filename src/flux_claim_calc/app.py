@@ -1,4 +1,5 @@
 import os
+from importlib.metadata import version
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
@@ -9,7 +10,7 @@ from flux_claim_calc.calculator import calculate_optimal_claim
 from flux_claim_calc.flux_api import get_fees, get_network_stats, get_nodes_for_address
 from flux_claim_calc.models import ClaimResult, ManualCalcRequest, NetworkStats
 
-app = FastAPI(title="Flux Claim Calculator", version="0.1.0")
+app = FastAPI(title="Flux Claim Calculator", version=version("flux-claim-calc"))
 
 app.add_middleware(
     CORSMiddleware,
