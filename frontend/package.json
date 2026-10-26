@@ -10,16 +10,16 @@
   },
   "dependencies": {
     "@primevue/themes": "^4.5.4",
-    "chart.js": "^4.5.1",
-    "primevue": "^4.5.4",
-    "vue": "^3.5.25"
+    "chart.js": "^4.6.1",
+    "primevue": "^4.5.5",
+    "vue": "^3.5.44"
   },
   "devDependencies": {
-    "@types/node": "^24.10.1",
-    "@vitejs/plugin-vue": "^6.0.2",
-    "@vue/tsconfig": "^0.8.1",
-    "typescript": "~5.9.3",
-    "vite": "^7.3.1",
-    "vue-tsc": "^3.1.5"
+    "@types/node": "^26.6.5",
+    "@vitejs/plugin-vue": "^6.0.10",
+    "@vue/tsconfig": "^0.9.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.5",
+    "vue-tsc": "^3.3.13"
   }
 }

@@ -12,12 +12,20 @@ from flux_claim_calc.models import (
 # Collateral per Cumulus node (used for r calculation)
 CUMULUS_COLLATERAL = 1000
 
-# Block reward shares per tier (per block, per side)
-TIER_REWARD_PER_BLOCK = {
+# Tier shares of a block, per side, at the base subsidy. Consensus pays each
+# tier this fraction of the current subsidy, so the shares shrink with every
+# annual 10% subsidy reduction.
+BASE_BLOCK_SUBSIDY = 14.0
+TIER_BASE_REWARD_PER_BLOCK = {
     "cumulus": 1.0,
     "nimbus": 3.5,
     "stratus": 9.0,
 }
+
+
+def tier_reward_per_block(tier: str, block_reward: float) -> float:
+    """FLUX paid to one tier per block, per side, at the given block subsidy."""
+    return TIER_BASE_REWARD_PER_BLOCK[tier] * block_reward / BASE_BLOCK_SUBSIDY
 
 
 def compute_fixed_fee(fees: ChainFees) -> float:
@@ -39,7 +47,7 @@ def compute_daily_earnings_per_node(
     tier: str, nodes_online: int, block_reward: float, blocks_per_day: int = 2880
 ) -> float:
     """Daily earnings per node for one side (main or parallel)."""
-    reward_per_block = TIER_REWARD_PER_BLOCK[tier]
+    reward_per_block = tier_reward_per_block(tier, block_reward)
     # Total reward pool for this tier per day = reward_per_block * blocks_per_day
     # Split among all online nodes of this tier
     return (reward_per_block * blocks_per_day) / nodes_online
@@ -70,7 +78,7 @@ def compute_earnings(user_nodes: NodeCounts, network: NetworkStats) -> EarningsB
 
         tier_earnings = TierEarnings(
             tier=tier,
-            reward_per_block=TIER_REWARD_PER_BLOCK[tier],
+            reward_per_block=tier_reward_per_block(tier, network.block_reward),
             nodes_online=online,
             daily_per_node_per_side=daily_per_side,
             daily_per_node_total=daily_per_side * 2,
