@@ -7,6 +7,8 @@ interface ClaimResponse {
   network: { block_reward: number; cumulus_online: number; nimbus_online: number; stratus_online: number }
   fixed_fee: number
   variable_rate: number
+  fees_fetched_at: string
+  fees_stale_reason: string | null
   earnings: {
     tiers: Array<{
       tier: string
@@ -38,7 +40,49 @@ const stratus = ref(0)
 const address = ref('')
 const result = ref<ClaimResponse | null>(null)
 const loading = ref(false)
-const error = ref('')
+const error = ref<{ title: string; message: string } | null>(null)
+
+/** An API failure: `title` is a short heading (empty when the message stands alone), `message` the explanation. */
+class ApiError extends Error {
+  title: string
+
+  constructor(title: string, message: string) {
+    super(message)
+    this.title = title
+  }
+}
+
+function errorTitle(status: number): string {
+  if (status === 404) return ''
+  if (status === 502) return 'A data source is down'
+  return 'Something went wrong'
+}
+
+function showError(e: unknown) {
+  error.value = e instanceof ApiError
+    ? { title: e.title, message: e.message }
+    : { title: 'Something went wrong', message: String((e as Error)?.message ?? e) }
+}
+
+/** Fetch a calculator endpoint, throwing an Error whose message is the server's explanation. */
+async function apiFetch(input: string, init?: RequestInit): Promise<ClaimResponse> {
+  let resp: Response
+  try {
+    resp = await fetch(input, init)
+  } catch {
+    throw new ApiError("Can't reach the calculator", 'Check your connection and try again.')
+  }
+  if (resp.ok) return resp.json()
+
+  let detail = ''
+  try {
+    const body = await resp.json()
+    if (typeof body?.detail === 'string') detail = body.detail
+  } catch {
+    // Non-JSON error body (e.g. a proxy page): fall back to the status line.
+  }
+  throw new ApiError(errorTitle(resp.status), detail || `Server error: ${resp.status} ${resp.statusText}`.trim())
+}
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -59,9 +103,9 @@ async function calculateManual() {
     return
   }
   loading.value = true
-  error.value = ''
+  error.value = null
   try {
-    const resp = await fetch('/api/calculate', {
+    result.value = await apiFetch('/api/calculate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -70,10 +114,8 @@ async function calculateManual() {
         stratus: stratus.value,
       }),
     })
-    if (!resp.ok) throw new Error(`API error: ${resp.status}`)
-    result.value = await resp.json()
-  } catch (e: any) {
-    error.value = e.message
+  } catch (e) {
+    showError(e)
     result.value = null
   } finally {
     loading.value = false
@@ -83,21 +125,16 @@ async function calculateManual() {
 async function lookupAddress() {
   if (!address.value.trim()) return
   loading.value = true
-  error.value = ''
+  error.value = null
   try {
-    const resp = await fetch(`/api/calculate/${encodeURIComponent(address.value.trim())}`)
-    if (resp.status === 404) {
-      throw new Error('No nodes found for this address')
-    }
-    if (!resp.ok) throw new Error(`API error: ${resp.status}`)
-    const data: ClaimResponse = await resp.json()
+    const data = await apiFetch(`/api/calculate/${encodeURIComponent(address.value.trim())}`)
     result.value = data
     // Sync sliders with looked-up values
     cumulus.value = data.user_nodes.cumulus
     nimbus.value = data.user_nodes.nimbus
     stratus.value = data.user_nodes.stratus
-  } catch (e: any) {
-    error.value = e.message
+  } catch (e) {
+    showError(e)
     result.value = null
   } finally {
     loading.value = false
@@ -161,7 +198,10 @@ async function lookupAddress() {
     </template>
   </div>
 
-  <div v-if="error" class="error-msg">{{ error }}</div>
+  <div v-if="error" class="card error-card" role="alert">
+    <div v-if="error.title" class="error-title">{{ error.title }}</div>
+    <div class="error-msg">{{ error.message }}</div>
+  </div>
   <div v-if="loading && mode === 'sliders'" class="loading">Calculating...</div>
 
   <ClaimResults v-if="result" :result="result" />

@@ -226,11 +226,22 @@ h2 {
   color: var(--flux-blue);
 }
 
-.error-msg {
+.error-card {
+  border-color: #8b2e2e;
+  background: #1f1420;
+}
+
+.error-title {
   color: #ff6b6b;
-  padding: 0.8rem;
-  text-align: center;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+.error-msg {
+  color: #f0a0a0;
   font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .warning-card {

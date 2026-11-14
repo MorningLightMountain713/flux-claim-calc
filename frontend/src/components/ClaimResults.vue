@@ -8,6 +8,8 @@ const props = defineProps<{
     network: { block_reward: number; cumulus_online: number; nimbus_online: number; stratus_online: number }
     fixed_fee: number
     variable_rate: number
+    fees_fetched_at: string
+    fees_stale_reason: string | null
     earnings: {
       tiers: Array<{
         tier: string
@@ -51,6 +53,20 @@ function tierCount(tier: string): number {
   if (t === 'stratus') return props.result.user_nodes.stratus
   return 0
 }
+
+function timeAgo(iso: string): string {
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000))
+  if (minutes < 1) return 'moments ago'
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? '' : 's'} ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 48) return `${hours} hour${hours === 1 ? '' : 's'} ago`
+  const days = Math.round(hours / 24)
+  return `${days} days ago`
+}
+
+const feesFetchedAt = computed(() =>
+  new Date(props.result.fees_fetched_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+)
 
 // Cost-curve chart — only meaningful when we're at the true EOQ optimum
 const showChart = computed(() => !props.result.below_collateral && props.result.optimal_interval_days > 0)
@@ -171,6 +187,14 @@ onBeforeUnmount(() => chart?.destroy())
 </script>
 
 <template>
+  <div v-if="result.fees_stale_reason" class="card warning-card stale-fees">
+    <div class="stale-title">Using fees from {{ timeAgo(result.fees_fetched_at) }}</div>
+    <div class="warning-msg">
+      {{ result.fees_stale_reason }}. This result uses the last fees fetched ({{ feesFetchedAt }}) and may be
+      off if they have changed since.
+    </div>
+  </div>
+
   <div v-if="result.warning" class="card warning-card">
     <div class="warning-msg">{{ result.warning }}</div>
   </div>
@@ -301,6 +325,12 @@ onBeforeUnmount(() => chart?.destroy())
 </template>
 
 <style scoped>
+.stale-title {
+  color: #f0c040;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
 .explainer {
   color: #bbb;
   font-size: 0.9rem;

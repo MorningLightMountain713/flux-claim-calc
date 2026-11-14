@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -21,6 +23,8 @@ class ChainFees(BaseModel):
     swap_percentage: float = Field(description="Swap percentage (e.g. 0.005)")
     swap_premium: float = Field(description="Swap premium percentage (e.g. 0.0004)")
     swap_main_fee: float = Field(description="Flat fee for receiving on main chain")
+    fetched_at: datetime = Field(description="When these fees were fetched from Fusion")
+    stale_reason: str | None = Field(None, description="Why current fees are unavailable; set when these are old fees")
 
 
 class TierEarnings(BaseModel):
@@ -42,6 +46,10 @@ class ClaimResult(BaseModel):
     network: NetworkStats
     fixed_fee: float = Field(description="Total fixed fee K (mining + swap fees)")
     variable_rate: float = Field(description="Variable fee rate (e.g. 0.0054)")
+    fees_fetched_at: datetime = Field(description="When the fees used were fetched from Fusion")
+    fees_stale_reason: str | None = Field(
+        None, description="Why current fees are unavailable; set when the result uses old fees"
+    )
 
     # Earnings
     earnings: EarningsBreakdown

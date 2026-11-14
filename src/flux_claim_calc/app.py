@@ -1,13 +1,15 @@
+import logging
 import os
 from importlib.metadata import version
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from flux_claim_calc.calculator import calculate_optimal_claim
-from flux_claim_calc.flux_api import get_fees, get_network_stats, get_nodes_for_address
+from flux_claim_calc.flux_api import UpstreamError, get_fees, get_network_stats, get_nodes_for_address
 from flux_claim_calc.models import ClaimResult, ManualCalcRequest, NetworkStats
 
 app = FastAPI(title="Flux Claim Calculator", version=version("flux-claim-calc"))
@@ -18,6 +20,26 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+log = logging.getLogger(__name__)
+
+
+@app.exception_handler(UpstreamError)
+async def upstream_error_handler(request: Request, exc: UpstreamError) -> JSONResponse:
+    log.warning("upstream failure on %s: %s", request.url.path, exc)
+    return JSONResponse(
+        status_code=502,
+        content={"detail": exc.user_message, "service": exc.service},
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    log.exception("unhandled error on %s", request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"Internal error: {type(exc).__name__}: {exc}"},
+    )
 
 
 @app.get("/api/network", response_model=NetworkStats)
